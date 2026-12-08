@@ -1,0 +1,24 @@
+{
+	"required": true,
+	"package": "no.chloride.mesh.mixin",
+	"plugin": "no.chloride.compat.guard.ChlorideMixinPlugin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"LevelExtractorQueueMixin",
+		"LevelRendererAccessor",
+		"LevelRendererQueueMixin",
+		"MultiPartModelAccessor",
+		"RenderSectionInvoker",
+		"RenderSectionRegionAccessor",
+		"SectionCompilerMixin",
+		"SectionCopyAccessor",
+		"SectionRenderDispatcherMixin",
+		"SectionTaskAccessor",
+		"SectionTaskDynamicQueueMixin",
+		"SectionTaskSpinMixin",
+		"SectionUpdateTrackerMixin",
+		"ViewAreaAccessor",
+		"WeightedVariantsAccessor"
+	],
+	"injectors": { "defaultRequire": 1 }
+}

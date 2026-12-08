@@ -1,0 +1,20 @@
+{
+	"required": true,
+	"package": "no.chloride.detail.mixin",
+	"plugin": "no.chloride.compat.guard.ChlorideMixinPlugin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"BiomeMixin",
+		"CapeLayerMixin",
+		"CloudRendererMixin",
+		"FogRendererMixin",
+		"ItemEntityRendererMixin",
+		"MinecraftServerMixin",
+		"SkyRendererMixin",
+		"WaterFogEnvironmentMixin",
+		"WeatherEffectRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -1,0 +1,68 @@
+{
+	"schemaVersion": 1,
+	"id": "chloride",
+	"version": "${version}",
+	"name": "Chloride",
+	"description": "Clean-room terrain renderer for Minecraft 26.3 on Fabric and Vulkan: BFS visibility, multi-draw indirect section drawing, a classic two-column Video Settings screen (English and Norwegian), Better Grass, Better Snow and a Lightshade shader API.",
+	"authors": [
+		{
+			"name": "Julian",
+			"contact": {
+				"homepage": "https://github.com/bejulian1"
+			}
+		}
+	],
+	"contact": {
+		"homepage": "https://github.com/bejulian1/chloride",
+		"sources": "https://github.com/bejulian1/chloride",
+		"issues": "https://github.com/bejulian1/chloride/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/chloride/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["no.chloride.ChlorideMod"],
+		"modmenu": ["no.chloride.ui.ModMenuEntry"]
+	},
+	"mixins": [
+		"chloride.core.mixins.json",
+		"chloride.compat.mixins.json",
+		"chloride.gpu.mixins.json",
+		"chloride.mesh.mixins.json",
+		"chloride.graph.mixins.json",
+		"chloride.anim.mixins.json",
+		"chloride.detail.mixins.json",
+		"chloride.ui.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": ">=0.164.0"
+	},
+	"suggests": {
+		"lightshade": ">=0.0.2",
+		"modmenu": "*",
+		"ticksight": "*",
+		"swiftdraw": "*",
+		"quietframe": "*",
+		"luxstride": "*"
+	},
+	"breaks": {
+		"sodium": "*",
+		"iris": "*",
+		"reeses-sodium-options": "*",
+		"sodium-extra": "*",
+		"indium": "*",
+		"nvidium": "*",
+		"vulkanmod": "*",
+		"canvas": "*"
+	},
+	"custom": {
+		"modmenu": {
+			"links": {
+				"modmenu.github_releases": "https://github.com/bejulian1/chloride/releases"
+			}
+		}
+	}
+}

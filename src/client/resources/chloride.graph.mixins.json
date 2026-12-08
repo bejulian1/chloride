@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "no.chloride.graph.mixin",
+	"plugin": "no.chloride.compat.guard.ChlorideMixinPlugin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"FrustumAccessor",
+		"LevelExtractorBlockEntitiesMixin",
+		"LevelExtractorFrustumMixin",
+		"LevelRendererVisibleMixin",
+		"SectionOcclusionGraphMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

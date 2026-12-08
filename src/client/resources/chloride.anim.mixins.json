@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"package": "no.chloride.anim.mixin",
+	"plugin": "no.chloride.compat.guard.ChlorideMixinPlugin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AnimationStateMixin",
+		"AtlasManagerMixin",
+		"ParticleEngineMixin",
+		"SingleQuadParticleMixin",
+		"SubmitNodeCollectionMixin",
+		"TextureAtlasMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -1,0 +1,22 @@
+{
+	"required": true,
+	"package": "no.chloride.gpu.mixin",
+	"plugin": "no.chloride.compat.guard.ChlorideMixinPlugin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"CompiledSectionMeshOwnerMixin",
+		"DrawIndirectMixin",
+		"DrawSeparateMixin",
+		"RenderPassUniformsAccess",
+		"RenderSectionAccess",
+		"RenderSectionGpuMixin",
+		"SectionUberBuffersAccess",
+		"SectionUploadMixin",
+		"StagedEntryAccess",
+		"StagingBufferAccess",
+		"UberGpuBufferMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

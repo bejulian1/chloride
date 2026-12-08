@@ -1,0 +1,350 @@
+// Chloride – a clean-room, MIT-licensed rendering and performance mod for Minecraft 26.3 (Fabric, Java 25).
+// Client-only: all code lives in src/client; src/main only carries fabric.mod.json, lang files and the icon.
+//
+// Useful properties:
+//   -PextraJars=a.jar,b.jar   extra jars on the dev runtime (Lightshade, Lettfot, Sodium for the conflict check ...)
+//   -PgtFilter=<filter>       only the GameTests that match (e.g. chloride_test:chloride_server_tests*)
+//   -PclientTests=A,B         only these client GameTest classes (simple names, e.g. ChlorideClientTest,CompatClientGameTest)
+//   -Pvulkan                  client GameTest on Minecraft's Vulkan backend, started at its final size 1280x720
+//   -PjvmArgs="..."           extra JVM arguments for the game (profiling)
+//   -Pchloride.<key>=<value>  passed on to the game as -Dchloride.<key>=<value> (e.g. -Pchloride.safeMode=true)
+//
+// Everything that starts Minecraft (runGameTest, runClientGameTest) goes through the shared test queue, headless:
+// see tools/kjor.sh.
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+import groovy.json.JsonSlurper
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	mavenLocal()
+	// Mod Menu: compile-only, for the optional config-screen entrypoint (no.chloride.ui.ModMenuEntry)
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "TerraformersMC"
+				url = "https://maven.terraformersmc.com/releases/"
+			}
+		}
+		filter {
+			includeGroup "com.terraformersmc"
+		}
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	runs {
+		configureEach {
+			// memory budget (eventyrverk MODPACK_GUIDE): one Minecraft process per agent, -Xmx3g
+			vmArg "-Xmx3G"
+			if (project.hasProperty("gtFilter")) {
+				vmArg "-Dfabric-api.gametest.filter=${project.property("gtFilter")}"
+			}
+			if (project.hasProperty("jvmArgs")) {
+				project.property("jvmArgs").toString().split(" ").findAll { !it.isBlank() }.each { vmArg it }
+			}
+			project.properties.findAll { it.key.toString().startsWith("chloride.") }.each { k, v ->
+				vmArg "-D${k}=${v}"
+			}
+		}
+	}
+
+	// Vulkan: the window is created at 1280x720 and never resized (a resize under Xvfb can lose the Vulkan device)
+	runs.matching { it.name == "clientGameTest" }.configureEach {
+		if (project.hasProperty("vulkan")) {
+			programArgs "--graphicsBackend", "vulkan", "--width", "1280", "--height", "720"
+		}
+	}
+
+	mods {
+		"chloride" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "chloride_test"
+		enableGameTests = true
+		enableClientGameTests = true
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// optional: never on the runtime class path and never shipped; Fabric only loads ModMenuEntry when Mod Menu asks
+	compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
+		transitive = false
+	}
+
+	if (project.hasProperty("extraJars")) {
+		localRuntime files(project.property("extraJars").toString().split(","))
+	}
+}
+
+// 100 % language parity: every English key needs a Norwegian one and the other way round, no empty values,
+// and the same %s / %d placeholders on both sides
+def checkLang = tasks.register("checkLang") {
+	def dir = file("src/main/resources/assets/chloride/lang")
+	inputs.dir(dir)
+	doLast {
+		def en = new JsonSlurper().parse(new File(dir, "en_us.json"), "UTF-8")
+		def no = new JsonSlurper().parse(new File(dir, "no_no.json"), "UTF-8")
+		def missing = (en.keySet() - no.keySet()) + (no.keySet() - en.keySet())
+		if (!missing.isEmpty()) throw new GradleException("lang keys only in one of en_us/no_no: ${missing}")
+		def empty = (en.findAll { !it.value?.toString()?.trim() } + no.findAll { !it.value?.toString()?.trim() }).keySet()
+		if (!empty.isEmpty()) throw new GradleException("empty lang values: ${empty}")
+		def args = { String s -> (s =~ /%(\d+\$)?[sd]/).collect { it[0] }.sort() }
+		def mismatch = en.keySet().findAll { args(en[it].toString()) != args(no[it].toString()) }
+		if (!mismatch.isEmpty()) throw new GradleException("placeholders differ between en_us and no_no: ${mismatch}")
+	}
+}
+
+// Module borders (docs/02 kap. 8 rule 2, kap. 12): six agents build in parallel, one package root each. A pure source
+// scan – imports and fully qualified names, comments and strings ignored – that fails the build on a crossing:
+//   no.chloride.<module>   (compat, gpu, mesh, graph, anim, detail, ui) → itself, no.chloride.core (not core.impl /
+//                          core.mixin), no.chloride.config, no.chloride.api, no.chloride.ChlorideMod
+//   no.chloride.core       → core.**, config, api          no.chloride.config → config        no.chloride.api → api
+//   no.chloride.ChlorideMod → core.**, config, api
+//   gametests in test/<module>/ → that module, the public parts and test.**; tests directly in test/ → anything
+// It also checks that every chloride.<module>.mixins.json names the package no.chloride.<module>.mixin.
+// The rules test themselves on built-in samples first, so a broken rule cannot silently let everything through.
+def checkModuleBorders = tasks.register("checkModuleBorders") {
+	def srcRoot = file("src/client/java/no/chloride")
+	def testRoot = file("src/gametest/java/no/chloride/test")
+	def mixinDir = file("src/client/resources")
+	def report = layout.buildDirectory.file("reports/checkModuleBorders.txt")
+	inputs.dir(srcRoot)
+	inputs.files(fileTree(testRoot) { include "**/*.java" })
+	inputs.files(fileTree(mixinDir) { include "chloride.*.mixins.json" })
+	outputs.file(report)
+	doLast {
+		def modules = ["compat", "gpu", "mesh", "graph", "anim", "detail", "ui"] as Set
+		def known = modules + (["core", "config", "api", "test"] as Set)
+		def internalCore = ["impl", "mixin"] as Set
+
+		// "no.chloride.a.b.C" → "core" / "core.impl" / "ui" / "ChlorideMod" / ...
+		def target = { String a, String b ->
+			if (a == "core" && b != null && internalCore.contains(b)) return "core." + b
+			return a
+		}
+		def isPublic = { String t -> t == "core" || t == "config" || t == "api" || t == "ChlorideMod" }
+		def allowed = { String owner, String t ->
+			if (owner == "test") return true
+			if (owner.startsWith("test:")) {
+				String m = owner.substring(5)
+				return t == m || t == "test" || isPublic(t)
+			}
+			switch (owner) {
+				case "core": return t == "core" || t.startsWith("core.") || t == "config" || t == "api"
+				case "root": return t == "core" || t.startsWith("core.") || t == "config" || t == "api" || t == "ChlorideMod"
+				case "config": return t == "config"
+				case "api": return t == "api"
+				default: return t == owner || isPublic(t)
+			}
+		}
+		// comments, string/char literals and text blocks out; line numbers kept
+		def strip = { String src ->
+			StringBuilder out = new StringBuilder(src.length())
+			int i = 0
+			int n = src.length()
+			while (i < n) {
+				char c = src.charAt(i)
+				if (c == '/' && i + 1 < n && src.charAt(i + 1) == '/') {
+					while (i < n && src.charAt(i) != '\n') i++
+				} else if (c == '/' && i + 1 < n && src.charAt(i + 1) == '*') {
+					i += 2
+					while (i < n && !(src.charAt(i) == '*' && i + 1 < n && src.charAt(i + 1) == '/')) {
+						if (src.charAt(i) == '\n') out.append('\n')
+						i++
+					}
+					i += 2
+				} else if (c == '"' && src.startsWith('"""', i)) {
+					i += 3
+					while (i < n && !src.startsWith('"""', i)) {
+						if (src.charAt(i) == '\n') out.append('\n')
+						i += (src.charAt(i) == '\\') ? 2 : 1
+					}
+					i += 3
+					out.append('""')
+				} else if (c == '"' || c == '\'') {
+					char q = c
+					i++
+					while (i < n && src.charAt(i) != q && src.charAt(i) != '\n') i += (src.charAt(i) == '\\') ? 2 : 1
+					i++
+					out.append(q).append(q)
+				} else {
+					out.append(c)
+					i++
+				}
+			}
+			return out.toString()
+		}
+		def refPattern = ~/\bno\.chloride\.([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?/
+		def scan = { String owner, String text ->
+			List<String> found = []
+			strip(text).eachLine { String line, int no ->
+				def m = refPattern.matcher(line)
+				while (m.find()) {
+					String t = target(m.group(1), m.group(2))
+					String top = m.group(1)
+					if (!known.contains(top) && top != "ChlorideMod") {
+						found << "line ${no + 1}: unknown package no.chloride.${top} (add it to ModuleId and this table)"
+					} else if (!allowed(owner, t)) {
+						found << "line ${no + 1}: ${owner} must not use no.chloride.${t}"
+					}
+				}
+			}
+			return found
+		}
+
+		// --- self test
+		def samples = [
+				["ui", "import no.chloride.mesh.MeshModule;", false],
+				["ui", "import static no.chloride.gpu.GpuModule.X;", false],
+				["gpu", "Object o = no.chloride.graph.GraphModule.INSTANCE;", false],
+				["mesh", "import no.chloride.core.impl.CoreRuntime;", false],
+				["graph", "import no.chloride.core.mixin.LevelRendererMixin;", false],
+				["api", "import no.chloride.core.Chloride;", false],
+				["config", "import no.chloride.core.Feature;", false],
+				["core", "import no.chloride.ui.UiModule;", false],
+				["test:mesh", "import no.chloride.gpu.GpuModule;", false],
+				["ui", "import no.chloride.core.Chloride;\nimport no.chloride.config.ChlorideConfig;\nimport no.chloride.api.ChlorideApi;", true],
+				["ui", "import no.chloride.ui.screen.VideoScreen;\nimport no.chloride.ChlorideMod;", true],
+				["ui", "// see no.chloride.mesh.MeshModule\n/* no.chloride.gpu.X */ String s = \"no.chloride.graph.Y\";", true],
+				["core", "import no.chloride.core.impl.CoreRuntime;\nimport no.chloride.config.ChlorideConfig;", true],
+				["test:mesh", "import no.chloride.mesh.MeshModule;\nimport no.chloride.core.Chloride;\nimport no.chloride.test.Util;", true],
+				["test", "import no.chloride.core.impl.CoreRuntime;\nimport no.chloride.gpu.GpuModule;", true],
+		]
+		samples.each { owner, text, ok ->
+			boolean clean = scan(owner, text).isEmpty()
+			if (clean != ok) throw new GradleException("checkModuleBorders self test failed for ${owner}: ${text}")
+		}
+
+		// --- the sources
+		List<String> problems = []
+		int files = 0
+		srcRoot.eachFileRecurse { File f ->
+			if (!f.name.endsWith(".java")) return
+			String rel = srcRoot.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+			String owner = rel.contains("/") ? rel.substring(0, rel.indexOf('/')) : "root"
+			files++
+			if (owner != "root" && !known.contains(owner)) {
+				problems << "${rel}: unknown package no.chloride.${owner}"
+				return
+			}
+			scan(owner, f.getText("UTF-8")).each { problems << "${rel} ${it}" }
+		}
+		if (testRoot.isDirectory()) {
+			testRoot.eachFileRecurse { File f ->
+				if (!f.name.endsWith(".java")) return
+				String rel = testRoot.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+				String sub = rel.contains("/") ? rel.substring(0, rel.indexOf('/')) : null
+				String owner = sub == null ? "test" : (modules.contains(sub) || sub == "core" ? "test:" + sub : "test")
+				files++
+				scan(owner, f.getText("UTF-8")).each { problems << "test/${rel} ${it}" }
+			}
+		}
+		mixinDir.eachFileMatch(~/chloride\..+\.mixins\.json/) { File f ->
+			String m = f.name.split("\\.")[1]
+			def json = new JsonSlurper().parse(f, "UTF-8")
+			if (json.package != "no.chloride.${m}.mixin".toString()) problems << "${f.name}: package must be no.chloride.${m}.mixin (is ${json.package})"
+			if (json.plugin != "no.chloride.compat.guard.ChlorideMixinPlugin") problems << "${f.name}: plugin must be no.chloride.compat.guard.ChlorideMixinPlugin"
+		}
+		if (!problems.isEmpty()) {
+			throw new GradleException("module border violations (docs/02 kap. 8):\n  " + problems.join("\n  "))
+		}
+		def out = report.get().asFile
+		out.parentFile.mkdirs()
+		out.text = "checkModuleBorders: ${files} files, ${samples.size()} self-test samples, 0 violations\n"
+		println out.text.trim()
+	}
+}
+
+tasks.named("compileClientJava") { dependsOn checkModuleBorders }
+tasks.named("check") { dependsOn checkModuleBorders }
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	dependsOn checkLang
+
+	filesMatching("fabric.mod.json") {
+		expand(["version": version]) { escapeBackslash = true }
+	}
+}
+
+// -PclientTests=ChlorideClientTest,CompatClientGameTest: keep only these client GameTest entrypoints (a quick or
+// targeted run, e.g. a compatibility smoke test with -PextraJars). Unknown names fail the build instead of running nothing.
+tasks.named("processGametestResources") {
+	def wanted = project.findProperty("clientTests")?.toString() ?: ""
+	inputs.property("clientTests", wanted)
+	doLast {
+		def names = wanted.split(",").collect { it.trim() }.findAll { !it.isEmpty() }
+		if (names.isEmpty()) return
+		def file = new File(destinationDir, "fabric.mod.json")
+		def json = new JsonSlurper().parse(file, "UTF-8")
+		List<String> all = json.entrypoints."fabric-client-gametest"
+		def simple = { String fqcn -> fqcn.substring(fqcn.lastIndexOf('.') + 1) }
+		def unknown = names - all.collect(simple)
+		if (!unknown.isEmpty()) throw new GradleException("-PclientTests: unknown client test classes ${unknown} (known: ${all.collect(simple)})")
+		json.entrypoints."fabric-client-gametest" = all.findAll { names.contains(simple(it)) }
+		file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)), "UTF-8")
+		println "clientTests: ${json.entrypoints.'fabric-client-gametest'.collect(simple)}"
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	def name = project.archives_base_name
+	from("LICENSE") {
+		rename { "${it}_${name}" }
+	}
+}
+
+publishing {
+	publications {
+		create("mavenJava", MavenPublication) {
+			groupId = project.group
+			artifactId = project.archives_base_name
+			version = project.version
+			from components.java
+			pom {
+				name = "Chloride"
+				description = "Clean-room rendering and performance mod for Minecraft 26.3 (Fabric)."
+				licenses {
+					license {
+						name = "MIT"
+						url = "https://opensource.org/licenses/MIT"
+					}
+				}
+			}
+		}
+	}
+	repositories {
+		mavenLocal()
+	}
+}

@@ -1,0 +1,48 @@
+# Gradle and Loom
+.gradle/
+build/
+run/
+out/
+dist/
+libs/
+
+# local locks, logs and temporary files
+.build.lock
+*.lock
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+*.hprof
+*.jfr
+hs_err_pid*.log
+replay_pid*.log
+
+# benchmark working data (tools/bench): worlds, jars under test, results
+tools/bench/out/
+tools/bench/logs/
+tools/bench/jars/
+tools/bench/world*/
+tools/bench/shots/
+tools/bench/*.flag
+tools/bench/bench/build/
+tools/bench/bench/.gradle/
+tools/bench/bench/run/
+
+# screenshots and scratch output
+screenshots/tmp/
+
+# IDEs and OS
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "chloridebench",
+  "version": "${version}",
+  "name": "Chloride baseline harness",
+  "description": "Throw-away measuring harness: frame times, mesh times and scene set-up for the Chloride phase 0B baseline.",
+  "environment": "client",
+  "entrypoints": { "client": ["bench.Bench"] },
+  "mixins": ["chloridebench.mixins.json"],
+  "depends": { "fabricloader": ">=0.19.5", "minecraft": "~26.3" }
+}

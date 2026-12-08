@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a setting, an optimisation or a compatibility improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe the feature and the problem it solves. For performance ideas, say which scene, render distance and hardware you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else?
+      description: Mods it should work with, screenshots, or how other mods handle it (described in your own words; please do not paste code from other renderers, see CONTRIBUTING.md).

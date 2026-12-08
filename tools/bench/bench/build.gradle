@@ -1,0 +1,53 @@
+// Chloride phase 0B baseline harness (throw-away, lives in /tmp only). Never call Gradle directly: use ../run.sh,
+// which gives the game its own Xvfb display, pins Vulkan to the NVIDIA ICD and goes through tools/testko/testko.sh.
+plugins { id 'net.fabricmc.fabric-loom' version "${loom_version}" }
+base { archivesName = project.archives_base_name }
+repositories { mavenLocal() }
+def prop = { String name, String fallback -> (project.findProperty(name) ?: fallback).toString() }
+def optionalJar = { String name ->
+	def v = project.findProperty(name)
+	(v == null || v.toString() == "none" || v.toString().isBlank()) ? null : file(v.toString())
+}
+def sodiumJar = optionalJar("sodiumJar")
+def chlorideJar = optionalJar("chlorideJar")
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	if (prop("fabricApi", "true") == "true") {
+		localRuntime "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	}
+	if (sodiumJar != null) localRuntime files(sodiumJar)
+	if (chlorideJar != null) localRuntime files(chlorideJar)
+	// phase 2B: more mod jars next to the measured renderer (the own performance stack), ':'-separated
+	prop("extraJars", "").split(":").findAll { !it.isBlank() }.each { localRuntime files(file(it)) }
+}
+loom {
+	runs.configureEach {
+		if (name == "client") {
+			vmArg "-Xms6G"
+			vmArg "-Xmx6G"
+			if (project.hasProperty("jfr")) {
+				vmArg "-XX:StartFlightRecording=filename=${project.property('jfr')},settings=profile,dumponexit=true"
+			}
+			// phase 2B: every GC pause with wall-clock time (same for all configs), and per-config -D switches
+			if (project.hasProperty("gcLog")) {
+				vmArg "-Xlog:gc:file=${project.property('gcLog')}:time,uptime:filecount=0"
+			}
+			prop("jvmArgs", "").split(" ").findAll { !it.isBlank() }.each { vmArg it }
+			programArgs "--graphicsBackend", "vulkan", "--width", prop("width", "1920"), "--height", prop("height", "1080")
+			runDir = prop("runDir", "run")
+		}
+	}
+}
+tasks.named("runClient") {
+	["mode", "config", "out", "run", "plan", "seconds", "present", "scenes", "maxForeign", "calmWait", "tries", "calmLimit", "lite", "rd", "sceneA"].each { k ->
+		if (project.hasProperty("b_" + k)) systemProperty "bench." + k, project.property("b_" + k).toString()
+	}
+}
+tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = "UTF-8" }
+java { sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25 }
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") { expand "version": version }
+}

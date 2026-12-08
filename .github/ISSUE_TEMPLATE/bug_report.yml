@@ -1,0 +1,72 @@
+name: Bug report
+description: Terrain renders wrong, the game crashes, or a setting misbehaves.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Rendering bugs depend on the GPU, the driver and the other mods, so please fill in as much as you can.
+        **Security problems:** please do not report them here; see SECURITY.md.
+        Tip: try once with `"safeMode": true` in `config/chloride.json`. If the bug disappears, it is in Chloride's renderer; if it stays, it is probably elsewhere.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead. Screenshots or a short video help a lot (holes in terrain, flicker, wrong colours ...).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Render Distance 20, fly north for a minute
+        2. Press F3 + A
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: f3
+    attributes:
+      label: F3 screen
+      description: Press F3 and copy the right-hand column, or attach a screenshot. The `Chloride 0.1.0+26.3 (...)` line shows the vertex format and whether Chloride drew the frame (`multidraw`) or stepped aside (`vanilla draw`, `safe mode`).
+      placeholder: |
+        Chloride 0.1.0+26.3 (block28, multidraw)
+        Vulkan 1.4.341 NVIDIA 610.43.02
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU, driver and graphics backend
+      placeholder: "NVIDIA RTX 2080, driver 610.43.02, Vulkan / AMD RX 7800 XT, Mesa 26.0, Vulkan"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Ubuntu 26.04 / Windows 11 / macOS 26"
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions and mod list
+      description: The full mod list matters (renderers, shader loaders, performance mods). A modpack name and version is fine too.
+      value: |
+        Chloride: 0.1.0+26.3
+        Minecraft: 26.3
+        Fabric Loader:
+        Fabric API:
+        Java:
+        Shader loader / pack (if any):
+        Other mods (or modpack name and version):
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The relevant part of `logs/latest.log` (lines with `Chloride`, `Mixin`, `ERROR` or a stack trace), or the crash report. Remove private paths first.
+      render: text

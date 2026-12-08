@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "chloride_test",
+	"version": "0.1.0",
+	"name": "Chloride tests",
+	"environment": "*",
+	"license": "MIT",
+	"entrypoints": {
+		"fabric-gametest": [
+			"no.chloride.test.ChlorideServerTests"
+		],
+		"fabric-client-gametest": [
+			"no.chloride.test.ChlorideClientTest",
+			"no.chloride.test.CoreContractClientTest",
+			"no.chloride.test.UiClientGameTest",
+			"no.chloride.test.GraphClientGameTest",
+			"no.chloride.test.MeshClientGameTest",
+			"no.chloride.test.GpuClientGameTest",
+			"no.chloride.test.AnimDetailClientGameTest",
+			"no.chloride.test.CompatClientGameTest",
+			"no.chloride.test.RendererF3ClientGameTest"
+		]
+	}
+}

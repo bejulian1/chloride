@@ -1,0 +1,4 @@
+{
+	"chloride.hud.fps": "%s fps",
+	"chloride.hud.fps_with_low": "%s fps (1%% lav: %s)"
+}

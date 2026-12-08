@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"package": "no.chloride.core.mixin",
+	"plugin": "no.chloride.compat.guard.ChlorideMixinPlugin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"CompiledSectionMeshMixin",
+		"LevelExtractorMixin",
+		"LevelRendererMixin",
+		"MinecraftMixin",
+		"RenderSectionMixin",
+		"SectionCompilerResultsMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
